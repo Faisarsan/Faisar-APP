@@ -64,8 +64,11 @@ input:focus,select:focus,textarea:focus,button:focus-visible{outline:3px solid c
 .sec{border-top:1px solid var(--line);padding-top:18px}
 .chip{display:inline-flex;align-items:center;gap:6px;font-size:13px;font-weight:600;padding:3px 10px;border-radius:99px;background:color-mix(in srgb,var(--c) 16%,transparent);color:var(--ink);white-space:nowrap}
 .chip::before{content:"";width:9px;height:9px;border-radius:50%;background:var(--c)}
-.card{border:1px solid var(--line);border-radius:12px;padding:12px 14px;margin-bottom:10px;background:var(--bg)}
-.card h3{font-size:20px;margin:6px 0 2px}
+.card{border:1px solid var(--line);border-left:5px solid var(--c,var(--line));border-radius:10px;padding:10px 12px;margin-bottom:8px;background:var(--bg)}
+#plist .card:not(.editing){cursor:pointer}
+#plist .card:not(.editing):not(.sel) .acts{display:none}
+#plist .card.sel{box-shadow:0 0 0 2px var(--field)}
+.card h3{font-size:18px;margin:4px 0 2px;line-height:1.25}
 .card .meta{display:flex;flex-wrap:wrap;gap:6px 12px;align-items:center;font-size:14px;color:var(--mut)}
 .card ul{margin:6px 0 0;padding-left:18px;font-size:15px}
 .kpis{display:grid;grid-template-columns:repeat(auto-fit,minmax(8.5em,1fr));gap:10px;margin:14px 0 18px}
@@ -105,6 +108,7 @@ td.n,th.n{text-align:right;white-space:nowrap;font-variant-numeric:tabular-nums}
 .sbtn.danger{color:var(--bad);border-color:color-mix(in srgb,var(--bad) 45%,var(--line))}
 .sbtn.pri{background:var(--field);color:#fff;border-color:var(--field)}
 .card.editing{border:2px solid var(--field)}
+.day{margin:0 0 22px}.dayh{font-size:20px;margin:0 0 6px;padding-bottom:4px;border-bottom:2px solid var(--line)}.daysum{font-size:15px;line-height:1.45;margin:0 0 10px;padding:8px 10px;border-radius:8px;background:color-mix(in srgb,var(--field) 8%,transparent)}
 .corr{font-size:13px;font-weight:600;color:var(--mut)}
 .live{font-size:13px;font-weight:700;color:#fff;background:var(--ok);padding:2px 9px;border-radius:99px;white-space:nowrap}
 .mqbox{background:var(--soft);border:1px solid var(--line);border-radius:12px;padding:12px 14px;margin-bottom:16px}
@@ -585,10 +589,10 @@ function partCard(p,ed){
   if(p.t==='visita'){if(ed&&editId===p.id)return editor(p);
     const acts=ed&&admin?`<div class="acts">${delId===p.id?`<span class="hint bad" style="align-self:center">¿Borrar esta visita?${p.desc&&p.desc.length?' Lo descargado se descuenta del stock.':''}</span><button type="button" class="sbtn danger" data-a="delok" data-id="${p.id}">Sí, borrar</button><button type="button" class="sbtn" data-a="cancel">No</button>`:`<button type="button" class="sbtn" data-a="edit" data-id="${p.id}">Corregir</button><button type="button" class="sbtn danger" data-a="del" data-id="${p.id}">Borrar</button>`}</div>`:'';
     const li=[];if(p.mot)li.push('Motivo: '+esc(p.mot));if(p.lote)li.push('Recorrió: '+esc(p.lote));if(p.desc&&p.desc.length)li.push('Descargó: '+p.desc.map(x=>{const pr=prod(p.u,x.id);return `${esc(pr?pr.p:x.id)} ${fmt(x.q)} ${pr?pr.u:''}`}).join(', ')+(p.rem?' · Remito '+esc(p.rem):''));if(p.obs)li.push('Obs.: '+esc(p.obs));
-    return `<div class="card"><div class="meta"><span>${fdate(p.f)}${p.hora?' '+p.hora:''} · Visita ${PN(p)}</span>${chip(p.u)}${p.corr?`<span class="corr">Corregido por administración el ${fdate(p.corr)}</span>`:''}</div><h3>Visita · ${esc(p.quien)}</h3><div class="meta"><span>${esc(p.vt)} · cargó ${esc(e?e.n:'')}</span></div>${li.length?`<ul>${li.map(x=>`<li>${x}</li>`).join('')}</ul>`:''}${acts}</div>`}
+    return `<div class="card" style="--c:${U[p.u].c}"><div class="meta"><span>${fdate(p.f)}${p.hora?' '+p.hora:''} · Visita ${PN(p)}</span>${chip(p.u)}${p.corr?`<span class="corr">Corregido por administración el ${fdate(p.corr)}</span>`:''}</div><h3>Visita · ${esc(p.quien)}</h3><div class="meta"><span>${esc(p.vt)} · cargó ${esc(e?e.n:'')}</span></div>${li.length?`<ul>${li.map(x=>`<li>${x}</li>`).join('')}</ul>`:''}${acts}</div>`}
   if(p.t==='lluvia'){if(ed&&editId===p.id)return editor(p);
     const acts=ed&&admin?`<div class="acts">${delId===p.id?`<span class="hint bad" style="align-self:center">¿Borrar este registro?</span><button type="button" class="sbtn danger" data-a="delok" data-id="${p.id}">Sí, borrar</button><button type="button" class="sbtn" data-a="cancel">No</button>`:`<button type="button" class="sbtn" data-a="edit" data-id="${p.id}">Corregir</button><button type="button" class="sbtn danger" data-a="del" data-id="${p.id}">Borrar</button>`}</div>`:'';
-    return `<div class="card"><div class="meta"><span>${fdate(p.f)} · Registro ${PN(p)}</span>${chip(p.u)}${p.corr?`<span class="corr">Corregido por administración el ${fdate(p.corr)}</span>`:''}</div><h3>Lluvia · ${fmt(p.mm)} mm</h3><div class="meta"><span>${esc(e?e.n:'')}</span></div>${p.obs?`<ul><li>Obs.: ${esc(p.obs)}</li></ul>`:''}${acts}</div>`}
+    return `<div class="card" style="--c:${U[p.u].c}"><div class="meta"><span>${fdate(p.f)} · Registro ${PN(p)}</span>${chip(p.u)}${p.corr?`<span class="corr">Corregido por administración el ${fdate(p.corr)}</span>`:''}</div><h3>Lluvia · ${fmt(p.mm)} mm</h3><div class="meta"><span>${esc(e?e.n:'')}</span></div>${p.obs?`<ul><li>Obs.: ${esc(p.obs)}</li></ul>`:''}${acts}</div>`}
   const li=[];
   if(p.t==='tractor'){
     (p.mq||[]).forEach((m,i)=>li.push(`Maquinada ${i+1} · ${mqTxt(m)}`));
@@ -601,7 +605,7 @@ function partCard(p,ed){
   if(p.obs)li.push(`Obs.: ${esc(p.obs)}`);
   if(ed&&editId===p.id)return editor(p);
   const acts=ed&&admin?`<div class="acts">${delId===p.id?`<span class="hint bad" style="align-self:center">¿Borrar el parte ${p.id}? Lo usado vuelve al stock.</span><button type="button" class="sbtn danger" data-a="delok" data-id="${p.id}">Sí, borrar</button><button type="button" class="sbtn" data-a="cancel">No</button>`:`<button type="button" class="sbtn" data-a="edit" data-id="${p.id}">Corregir</button><button type="button" class="sbtn danger" data-a="del" data-id="${p.id}">Borrar</button>`}</div>`:'';
-  return `<div class="card"><div class="meta"><span>${fdate(p.f)} · Parte ${PN(p)}</span>${chip(p.u)}${p.open?'<span class="live">En curso</span>':''}${p.corr?`<span class="corr">Corregido por administración el ${fdate(p.corr)}</span>`:''}</div><h3>${what}</h3>
+  return `<div class="card" style="--c:${U[p.u].c}"><div class="meta"><span>${fdate(p.f)} · Parte ${PN(p)}</span>${chip(p.u)}${p.open?'<span class="live">En curso</span>':''}${p.corr?`<span class="corr">Corregido por administración el ${fdate(p.corr)}</span>`:''}</div><h3>${what}</h3>
   <div class="meta"><span>${esc(e?e.n:'')}</span><span>${p.t==='tractor'?esc(p.maq)+(p.imp?' + '+esc(p.imp):''):'Trabajo manual'}</span>${p.open?'<span>Sin cerrar</span>':p.t==='manual'&&!p.h?'':`<span>${fmt(p.h||0)} h</span>`}</div>${li.length?`<ul>${li.map(x=>`<li>${x}</li>`).join('')}</ul>`:''}${acts}</div>`;
 }
 function tallerCard(p,ed){
@@ -614,7 +618,7 @@ function tallerCard(p,ed){
   if(p.obs)li.push(`Obs.: ${esc(p.obs)}`);
   const acts=ed&&admin?`<div class="acts">${delId===p.id?`<span class="hint bad" style="align-self:center">¿Borrar el registro ${p.id}?</span><button type="button" class="sbtn danger" data-a="delok" data-id="${p.id}">Sí, borrar</button><button type="button" class="sbtn" data-a="cancel">No</button>`:`<button type="button" class="sbtn" data-a="edit" data-id="${p.id}">Corregir</button><button type="button" class="sbtn danger" data-a="del" data-id="${p.id}">Borrar</button>`}</div>`:'';
   const stop=p.estado&&p.estado!=='Funcionando';
-  return `<div class="card"><div class="meta"><span>${fdate(p.f)} · Parte ${PN(p)}</span>${chip(p.u)}${stop?'<span class="tag">Parado</span>':''}${p.corr?`<span class="corr">Corregido por administración el ${fdate(p.corr)}</span>`:''}</div><h3>${esc(p.st)} · ${esc(p.maq)}</h3>
+  return `<div class="card" style="--c:${U[p.u].c}"><div class="meta"><span>${fdate(p.f)} · Parte ${PN(p)}</span>${chip(p.u)}${stop?'<span class="tag">Parado</span>':''}${p.corr?`<span class="corr">Corregido por administración el ${fdate(p.corr)}</span>`:''}</div><h3>${esc(p.st)} · ${esc(p.maq)}</h3>
   <div class="meta"><span>${esc(e?e.n:'')}</span>${p.h?`<span>${fmt(p.h)} h</span>`:''}<span>${esc(p.estado||'')}</span></div><ul>${li.map(x=>`<li>${x}</li>`).join('')}</ul>${acts}</div>`;
 }
 const needOf=p=>{const n={};if(p.t==='visita')(p.desc||[]).forEach(x=>n[x.id]=(n[x.id]||0)-x.q);if(p.t==='tractor'){(p.mq||[]).forEach(m=>m.prod.forEach(x=>n[x.id]=(n[x.id]||0)+x.q));(p.prod||[]).forEach(x=>n[x.id]=(n[x.id]||0)+x.q);if(p.gas)n.gasoil=(n.gasoil||0)+p.gas}return n};
@@ -770,7 +774,7 @@ function renderPartes(){
   $('pf').hidden=!all;
   const me=$('f-emp').value,meE=emp(me);
   $('ptit').textContent=all?'Partes cargados':'Mis partes';
-  $('plead').textContent=dir?'Todo lo cargado en la quinta y las fincas. Solo consulta.':admin?'Como administrador podés corregir o borrar cualquier parte. El stock se ajusta solo.':(meE?`Tus partes de los últimos 7 días. Si algo está mal, avisale al administrador para que lo corrija.`:'Elegí tu nombre en "Cargar parte".');
+  $('plead').textContent=dir?'Todo lo cargado en la quinta y las fincas. Solo consulta.':admin?'Tocá un parte para corregirlo o borrarlo. Como administrador podés corregir o borrar cualquier parte. El stock se ajusta solo.':(meE?`Tus partes de los últimos 7 días. Si algo está mal, avisale al administrador para que lo corrija.`:'Elegí tu nombre en "Cargar parte".');
   $('pww').hidden=!all;
   const ws=[...new Set([wk(today()),...S.partes.map(p=>wk(p.f))])].sort().reverse();
   if(pwk!=='all'&&!ws.includes(pwk))pwk='all';
@@ -780,7 +784,13 @@ function renderPartes(){
   const hT=sum(p=>p.t==='tractor'?p.h:0),gas=sum(p=>p.gas||0),jex=sum(p=>(p.ex||[]).reduce((a,x)=>a+x.c*x.h,0))/8;
   const rain=ps.filter(p=>p.t==='lluvia').reduce((a,p)=>a+p.mm,0),oneU=!all||pfu!=='all';
   $('pk').innerHTML=[[ps.filter(p=>p.t!=='lluvia'&&p.t!=='visita').length,'partes'],[fmt(hT)+' h','de tractor'],[fmt(gas)+' L','de gasoil'],[fmt(jex),'jornales extra (8 h)'],...(oneU?[[fmt(rain)+' mm','de lluvia']]:[])].map(([b,s])=>`<div class="kpi"><b>${b}</b><span>${s}</span></div>`).join('');
-  $('plist').innerHTML=ps.map(p=>partCard(p,true)).join('')||'<p class="lead">No hay partes cargados.</p>';
+  const qu=p=>{const L=p.lote?' ('+splitL(p.lote).map(x=>x.split(' · ')[0].replace('Lote ','L')).join(', ')+')':'';
+    return p.t==='lluvia'?`lluvia ${fmt(p.mm)} mm`:p.t==='visita'?`visita de ${esc(p.quien)}`:p.t==='taller'?`${esc(p.st)} ${esc(p.maq)}`:
+      p.t==='manual'?esc(p.tarea)+L:(p.mq?'Cura'+(p.cura?' de '+esc(p.cura):''):esc(p.sub||p.lab))+L+(p.h&&!p.open?` · ${fmt(p.h)} h`:'')};
+  const days=[];ps.forEach(p=>{let d=days[days.length-1];if(!d||d.f!==p.f){d={f:p.f,ps:[]};days.push(d)}d.ps.push(p)});
+  const dname=f=>{const t=new Date(dU(f)).toLocaleDateString('es-AR',{weekday:'long',day:'numeric',month:'long',timeZone:'UTC'});const a=ago(f);return (a===0?'Hoy · ':a===1?'Ayer · ':'')+t.charAt(0).toUpperCase()+t.slice(1)};
+  $('plist').innerHTML=days.map(d=>{const us=[...new Set(d.ps.map(p=>p.u))];
+    return `<section class="day"><h3 class="dayh">${dname(d.f)}</h3><div class="daysum">${us.map(u=>`<div><b style="color:${U[u].c}">●</b> <b>${esc(U[u].n.replace(/^(Quinta|Finca) /,''))}:</b> ${(()=>{const a=d.ps.filter(p=>p.u===u),many=EMP.filter(e=>e.u===u&&!e.off).length>1;if(!many)return a.map(qu).join(' · ');const g={};a.forEach(p=>{const k=(emp(p.e)?.n||'').split(' ')[0];(g[k]=g[k]||[]).push(qu(p))});return Object.entries(g).map(([k,v])=>`<i>${esc(k)}:</i> ${v.join(' · ')}`).join(' — ')})()}</div>`).join('')}</div>${d.ps.map(p=>partCard(p,true)).join('')}</section>`}).join('')||'<p class="lead">No hay partes cargados.</p>';
 }
 function renderStock(){
   const empl=!admin&&!dir&&emp(me);if(empl){sfu=empl.u;imode='in'}
@@ -829,7 +839,7 @@ document.querySelectorAll('#imode button').forEach(b=>b.onclick=()=>{imode=b.dat
 $('pw').onchange=()=>{pwk=$('pw').value;renderPartes()};
 $('iw').onchange=()=>{iwk=$('iw').value;renderInforme()};
 $('plist').onclick=ev=>{
-  const b=ev.target.closest('[data-a]');if(!b)return;const id=+b.dataset.id,a=b.dataset.a;
+  const b=ev.target.closest('[data-a]');if(!b){const c=ev.target.closest('.card');if(c&&!c.classList.contains('editing')&&admin&&!ev.target.closest('a,button,input,select,textarea,label')){const on=c.classList.contains('sel');$('plist').querySelectorAll('.card.sel').forEach(x=>x.classList.remove('sel'));if(!on)c.classList.add('sel')}return}const id=+b.dataset.id,a=b.dataset.a;
   if(a==='edit'){editId=id;delId=null}else if(a==='del'){delId=id;editId=null}else if(a==='cancel'){editId=delId=null}
   else if(a==='save')return saveEdit(id);else if(a==='delok')return delParte(id);
   renderPartes();
