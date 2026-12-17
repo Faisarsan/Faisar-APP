@@ -47,6 +47,7 @@ textarea{min-height:70px}
 input:focus,select:focus,textarea:focus,button:focus-visible{outline:3px solid color-mix(in srgb,var(--ok) 55%,transparent);outline-offset:1px}
 .seg{display:flex;flex-wrap:wrap;gap:8px}
 .seg button{flex:1 1 auto;min-height:46px;border:1.5px solid var(--line);background:var(--bg);color:var(--ink);border-radius:10px;font:600 16px Barlow,sans-serif;padding:8px 14px;cursor:pointer}
+#f-tipo{display:grid;grid-template-columns:repeat(3,1fr)}#f-lab{display:grid;grid-template-columns:repeat(6,1fr)}#f-lab button{grid-column:span 2}#f-lab button:nth-child(n+4){grid-column:span 3}#f-tipo button,#f-lab button{padding:8px 6px;line-height:1.15;min-height:52px}
 .seg button[aria-pressed=true]{background:var(--field);border-color:var(--field);color:#fff}
 .unit{display:flex;align-items:center;gap:12px;padding:12px 14px;border-radius:12px;color:#fff;margin-top:10px;font-weight:600}
 .unit small{display:block;font-weight:500;opacity:.9}
@@ -174,7 +175,7 @@ td.n,th.n{text-align:right;white-space:nowrap;font-variant-numeric:tabular-nums}
       </fieldset>
       <fieldset>
         <legend>Tipo de trabajo</legend>
-        <div class="seg" id="f-tipo"><button type="button" data-t="tractor" aria-pressed="true">Con tractor</button><button type="button" data-t="manual" aria-pressed="false">Manual</button><button type="button" data-t="taller" aria-pressed="false">Service / arreglo</button><button type="button" data-t="lluvia" aria-pressed="false">Lluvia</button><button type="button" data-t="visita" aria-pressed="false">Visita</button></div>
+        <div class="seg" id="f-tipo"><button type="button" data-t="tractor" aria-pressed="true">Con tractor</button><button type="button" data-t="manual" aria-pressed="false">Manual</button><button type="button" data-t="taller" aria-pressed="false">Service / arreglo</button><button type="button" data-t="lluvia" aria-pressed="false">Lluvia</button><button type="button" data-t="visita" aria-pressed="false">Visita</button><button type="button" data-t="salida" aria-pressed="false">Salida</button></div>
       </fieldset>
       <div id="dyn"></div>
       <fieldset class="sec" id="exw">
@@ -482,7 +483,7 @@ function addMaquinada(){
   if(!(parseFloat($('f-agua').value)>0)){err.textContent='Poné los litros de caldo del tanque.';return}
   if(!pr.length){err.textContent='Cargá al menos un producto con su cantidad.';return}
   const need={};pr.forEach(x=>need[x.id]=(need[x.id]||0)+x.q);
-  for(const id in need){const p=prod(u,id);if(need[id]>p.q){err.textContent=`No alcanza el stock de ${p.p}: quedan ${fmt(p.q)} ${p.u}.`;return}}
+  for(const id in need){const p=prod(u,id);if(need[id]>p.q&&falta(err,`No alcanza el stock de ${p.p}: quedan ${fmt(p.q)} ${p.u}.`))return}
   let op=openCura();
   if(!op){op={id:uid(),f:$('f-fecha').value||today(),e:e.id,u,t:'tractor',lab:'Cura',maq:$('f-maq').value,lote:'',h:0,prod:[],mq:[],gas:0,ex:[],obs:'',open:true};S.partes.unshift(op)}
   op.mq.push({lote,agua:parseFloat($('f-agua').value)||0,prod:pr});
@@ -492,13 +493,14 @@ function addMaquinada(){
   const low=S.stock[u].filter(x=>x.q<x.min).map(x=>x.p);
   toast(`Maquinada ${op.mq.length} cargada. Stock actualizado.`+(low.length?` Ojo: ${low.join(', ')} bajo mínimo.`:''));
 }
+let faltaOk='';const falta=(err,m)=>{if(faltaOk===m){faltaOk='';return false}faltaOk=m;err.innerHTML=esc(m)+'<br><b>Si el stock de la app no está al día, tocá Guardar de nuevo y se guarda igual</b> (avisale al administrador para que corrija el stock).';return true};
 function renderForm(){
   const u=curU();
   const e=emp($('f-emp').value);
   $('unitbox').innerHTML=u?`<div class="unit" style="background:${U[u].c}">${pin}<div>${esc(U[u].n)}<small>${esc(e.n)} · ${esc(U[u].p)}</small></div></div>`:`<div class="unit empty-unit">Elegí tu nombre y el lugar de trabajo se completa solo.</div>`;
   document.querySelectorAll('#f-tipo button').forEach(b=>b.setAttribute('aria-pressed',b.dataset.t===tipo));
   $('gobtn').textContent='Guardar parte';
-  $('exw').hidden=tipo==='taller'||tipo==='lluvia'||tipo==='visita';
+  $('exw').hidden=tipo==='taller'||tipo==='lluvia'||tipo==='visita'||tipo==='salida';
   if(!u){$('dyn').innerHTML='';renderSide();return}
   const lotes=`<div style="grid-column:1/-1"><span class="l">Lotes</span>${pick('f-lote',u,[])}<p class="hint">Podés marcar más de uno.</p></div>`;
   if(tipo==='tractor'){
@@ -559,6 +561,21 @@ function renderForm(){
     const vrow=()=>{const d=document.createElement('div');d.className='row pr';d.innerHTML=`<select aria-label="Producto"><option value="">Producto…</option>${S.stock[u].filter(p=>!p.off).map(p=>`<option value="${p.id}">${esc(p.p)} (${p.u})</option>`).join('')}</select><input type="number" min="0" step="any" inputmode="decimal" placeholder="Cant." aria-label="Cantidad"><button type="button" class="x" aria-label="Quitar">×</button>`;d.querySelector('.x').onclick=()=>d.remove();$('v-pr').appendChild(d)};
     const vt=()=>{$('v-dw').hidden=$('v-t').value!=='Proveedor';$('v-db').hidden=$('v-dw').hidden||!$('v-d').checked};
     $('v-t').onchange=vt;$('v-d').onchange=()=>{vt();if($('v-d').checked&&!$('v-pr').children.length)vrow()};$('v-add').onclick=vrow;vt();
+  }else if(tipo==='salida'){
+    $('dyn').innerHTML=`<fieldset><div class="grid2">
+      <div style="grid-column:1/-1"><label class="l" for="s-d">¿A dónde fue?</label><input id="s-d" placeholder="Ej.: Tunuyán, corralón, banco, agronomía"></div>
+      <div style="grid-column:1/-1"><label class="l" for="s-m">Motivo</label><input id="s-m" placeholder="Ej.: buscar repuestos / trámite / llevar el tractor al taller"></div>
+      <div><label class="l" for="s-hs">Hora de salida (opcional)</label><input id="s-hs" type="time"></div>
+      <div><label class="l" for="s-hr">Hora de regreso (opcional)</label><input id="s-hr" type="time"></div></div></fieldset>
+      <fieldset><label style="display:flex;gap:10px;align-items:center;font-weight:600;font-size:16px;cursor:pointer"><input type="checkbox" id="s-b" style="width:22px;height:22px;min-height:0"> Buscó algo</label>
+      <div id="s-bb" hidden style="margin-top:10px"><label class="l" for="s-q">¿Qué buscó?</label><input id="s-q" placeholder="Ej.: 2 filtros de aire, 20 L de aceite hidráulico">
+      <label style="display:flex;gap:10px;align-items:center;font-size:15px;cursor:pointer;margin-top:12px"><input type="checkbox" id="s-st" style="width:20px;height:20px;min-height:0"> Trajo productos que van al stock</label>
+      <div id="s-sb" hidden style="margin-top:8px"><p class="hint" style="margin:0 0 8px">Se suma al stock de ${lugar(u)}, igual que un ingreso de compra.</p><div id="v-pr"></div><button type="button" class="add" id="v-add">+ Agregar producto</button>
+      <div class="grid2" style="margin-top:12px"><div><label class="l" for="v-r">N° de remito o factura</label><input id="v-r" placeholder="Ej.: 0012-4410"></div>
+      <div><label class="l" for="v-f">Foto del remito</label><input type="file" accept="image/*" capture="environment" id="v-f"></div></div></div></div></fieldset>`;
+    const vrow=()=>{const d=document.createElement('div');d.className='row pr';d.innerHTML=`<select aria-label="Producto"><option value="">Producto…</option>${S.stock[u].filter(p=>!p.off).map(p=>`<option value="${p.id}">${esc(p.p)} (${p.u})</option>`).join('')}</select><input type="number" min="0" step="any" inputmode="decimal" placeholder="Cant." aria-label="Cantidad"><button type="button" class="x" aria-label="Quitar">×</button>`;d.querySelector('.x').onclick=()=>d.remove();$('v-pr').appendChild(d)};
+    const st=()=>{$('s-bb').hidden=!$('s-b').checked;$('s-sb').hidden=!$('s-st').checked};
+    $('s-b').onchange=st;$('s-st').onchange=()=>{st();if($('s-st').checked&&!$('v-pr').children.length)vrow()};$('v-add').onclick=vrow;st();
   }else if(tipo==='lluvia'){
     $('dyn').innerHTML=`<fieldset><div class="grid2"><div><label class="l" for="f-mm">Milímetros de lluvia</label><input id="f-mm" type="number" min="0" step="0.5" inputmode="decimal" placeholder="Ej.: 25"></div></div><p class="hint">Cargá lo que marcó el pluviómetro. La fecha es la de arriba. Si llovió en dos momentos del día, cargalo sumado.</p></fieldset>`;
   }else if(tipo==='taller'){
@@ -590,6 +607,11 @@ function partCard(p,ed){
     const acts=ed&&admin?`<div class="acts">${delId===p.id?`<span class="hint bad" style="align-self:center">¿Borrar esta visita?${p.desc&&p.desc.length?' Lo descargado se descuenta del stock.':''}</span><button type="button" class="sbtn danger" data-a="delok" data-id="${p.id}">Sí, borrar</button><button type="button" class="sbtn" data-a="cancel">No</button>`:`<button type="button" class="sbtn" data-a="edit" data-id="${p.id}">Corregir</button><button type="button" class="sbtn danger" data-a="del" data-id="${p.id}">Borrar</button>`}</div>`:'';
     const li=[];if(p.mot)li.push('Motivo: '+esc(p.mot));if(p.lote)li.push('Recorrió: '+esc(p.lote));if(p.desc&&p.desc.length)li.push('Descargó: '+p.desc.map(x=>{const pr=prod(p.u,x.id);return `${esc(pr?pr.p:x.id)} ${fmt(x.q)} ${pr?pr.u:''}`}).join(', ')+(p.rem?' · Remito '+esc(p.rem):''));if(p.obs)li.push('Obs.: '+esc(p.obs));
     return `<div class="card" style="--c:${U[p.u].c}"><div class="meta"><span>${fdate(p.f)}${p.hora?' '+p.hora:''} · Visita ${PN(p)}</span>${chip(p.u)}${p.corr?`<span class="corr">Corregido por administración el ${fdate(p.corr)}</span>`:''}</div><h3>Visita · ${esc(p.quien)}</h3><div class="meta"><span>${esc(p.vt)} · cargó ${esc(e?e.n:'')}</span></div>${li.length?`<ul>${li.map(x=>`<li>${x}</li>`).join('')}</ul>`:''}${acts}</div>`}
+  if(p.t==='salida'){if(ed&&editId===p.id)return editor(p);
+    const acts=ed&&admin?`<div class="acts">${delId===p.id?`<span class="hint bad" style="align-self:center">¿Borrar esta salida?${p.desc&&p.desc.length?' Lo que trajo se descuenta del stock.':''}</span><button type="button" class="sbtn danger" data-a="delok" data-id="${p.id}">Sí, borrar</button><button type="button" class="sbtn" data-a="cancel">No</button>`:`<button type="button" class="sbtn" data-a="edit" data-id="${p.id}">Corregir</button><button type="button" class="sbtn danger" data-a="del" data-id="${p.id}">Borrar</button>`}</div>`:'';
+    const li=[];if(p.mot)li.push('Motivo: '+esc(p.mot));if(p.busco)li.push('Buscó: '+esc(p.que||''));if(p.desc&&p.desc.length)li.push('Al stock: '+p.desc.map(x=>{const pr=prod(p.u,x.id);return `${esc(pr?pr.p:x.id)} ${fmt(x.q)} ${pr?pr.u:''}`}).join(', ')+(p.rem?' · Remito '+esc(p.rem):''));if(p.obs)li.push('Obs.: '+esc(p.obs));
+    const hh=p.hs||p.hr?` · ${p.hs||'?'} a ${p.hr||'?'}`:'';
+    return `<div class="card" style="--c:${U[p.u].c}"><div class="meta"><span>${fdate(p.f)}${hh} · Salida ${PN(p)}</span>${chip(p.u)}${p.corr?`<span class="corr">Corregido por administración el ${fdate(p.corr)}</span>`:''}</div><h3>Salida · ${esc(p.dest)}</h3><div class="meta"><span>${esc(e?e.n:'')}</span></div>${li.length?`<ul>${li.map(x=>`<li>${x}</li>`).join('')}</ul>`:''}${acts}</div>`}
   if(p.t==='lluvia'){if(ed&&editId===p.id)return editor(p);
     const acts=ed&&admin?`<div class="acts">${delId===p.id?`<span class="hint bad" style="align-self:center">¿Borrar este registro?</span><button type="button" class="sbtn danger" data-a="delok" data-id="${p.id}">Sí, borrar</button><button type="button" class="sbtn" data-a="cancel">No</button>`:`<button type="button" class="sbtn" data-a="edit" data-id="${p.id}">Corregir</button><button type="button" class="sbtn danger" data-a="del" data-id="${p.id}">Borrar</button>`}</div>`:'';
     return `<div class="card" style="--c:${U[p.u].c}"><div class="meta"><span>${fdate(p.f)} · Registro ${PN(p)}</span>${chip(p.u)}${p.corr?`<span class="corr">Corregido por administración el ${fdate(p.corr)}</span>`:''}</div><h3>Lluvia · ${fmt(p.mm)} mm</h3><div class="meta"><span>${esc(e?e.n:'')}</span></div>${p.obs?`<ul><li>Obs.: ${esc(p.obs)}</li></ul>`:''}${acts}</div>`}
@@ -621,12 +643,13 @@ function tallerCard(p,ed){
   return `<div class="card" style="--c:${U[p.u].c}"><div class="meta"><span>${fdate(p.f)} · Parte ${PN(p)}</span>${chip(p.u)}${stop?'<span class="tag">Parado</span>':''}${p.corr?`<span class="corr">Corregido por administración el ${fdate(p.corr)}</span>`:''}</div><h3>${esc(p.st)} · ${esc(p.maq)}</h3>
   <div class="meta"><span>${esc(e?e.n:'')}</span>${p.h?`<span>${fmt(p.h)} h</span>`:''}<span>${esc(p.estado||'')}</span></div><ul>${li.map(x=>`<li>${x}</li>`).join('')}</ul>${acts}</div>`;
 }
-const needOf=p=>{const n={};if(p.t==='visita')(p.desc||[]).forEach(x=>n[x.id]=(n[x.id]||0)-x.q);if(p.t==='tractor'){(p.mq||[]).forEach(m=>m.prod.forEach(x=>n[x.id]=(n[x.id]||0)+x.q));(p.prod||[]).forEach(x=>n[x.id]=(n[x.id]||0)+x.q);if(p.gas)n.gasoil=(n.gasoil||0)+p.gas}return n};
+const needOf=p=>{const n={};if(p.t==='visita'||p.t==='salida')(p.desc||[]).forEach(x=>n[x.id]=(n[x.id]||0)-x.q);if(p.t==='tractor'){(p.mq||[]).forEach(m=>m.prod.forEach(x=>n[x.id]=(n[x.id]||0)+x.q));(p.prod||[]).forEach(x=>n[x.id]=(n[x.id]||0)+x.q);if(p.gas)n.gasoil=(n.gasoil||0)+p.gas}return n};
 const num=(id,v)=>`<input id="${id}" type="number" min="0" step="any" inputmode="decimal" value="${v??''}">`;
 const fld=(lab,id,inner)=>`<div><label class="l" for="${id}">${lab}</label>${inner}</div>`;
 const sel=(id,a,cur)=>`<select id="${id}">${a.map(x=>`<option${x===cur?' selected':''}>${esc(x)}</option>`).join('')}</select>`;
 function editor(p){
   if(p.t==='visita')return `<div class="card editing"><div class="meta"><span>Corrigiendo visita ${PN(p)}</span>${chip(p.u)}</div><div class="grid2" style="margin-top:10px">${fld('Fecha','ed-f',`<input id="ed-f" type="date" value="${p.f}">`)}${fld('Hora','ed-hora',`<input id="ed-hora" type="time" value="${p.hora||''}">`)}${fld('Quién vino','ed-q',`<input id="ed-q" value="${esc(p.quien)}">`)}${fld('Tipo','ed-vt',sel('ed-vt',VTIPO,p.vt))}<div style="grid-column:1/-1">${fld('Motivo','ed-m',`<input id="ed-m" value="${esc(p.mot||'')}">`)}</div></div>${p.desc&&p.desc.length?'<p class="hint">Lo descargado no se corrige acá: si hubo un error, ajustalo desde Stock.</p>':''}<div style="margin-top:12px">${fld('Observaciones','ed-obs',`<textarea id="ed-obs">${esc(p.obs)}</textarea>`)}</div><p class="hint bad" id="ed-err"></p><div class="acts"><button type="button" class="sbtn pri" data-a="save" data-id="${p.id}">Guardar corrección</button><button type="button" class="sbtn" data-a="cancel">Cancelar</button></div></div>`;
+  if(p.t==='salida')return `<div class="card editing"><div class="meta"><span>Corrigiendo salida ${PN(p)}</span>${chip(p.u)}</div><div class="grid2" style="margin-top:10px">${fld('Fecha','ed-f',`<input id="ed-f" type="date" value="${p.f}">`)}${fld('A dónde fue','ed-d',`<input id="ed-d" value="${esc(p.dest)}">`)}${fld('Hora de salida','ed-hs',`<input id="ed-hs" type="time" value="${p.hs||''}">`)}${fld('Hora de regreso','ed-hr',`<input id="ed-hr" type="time" value="${p.hr||''}">`)}<div style="grid-column:1/-1">${fld('Motivo','ed-m',`<input id="ed-m" value="${esc(p.mot||'')}">`)}</div><div style="grid-column:1/-1">${fld('Qué buscó','ed-q',`<input id="ed-q" value="${esc(p.que||'')}">`)}</div></div>${p.desc&&p.desc.length?'<p class="hint">Lo que entró al stock no se corrige acá: si hubo un error, ajustalo desde Stock.</p>':''}<div style="margin-top:12px">${fld('Observaciones','ed-obs',`<textarea id="ed-obs">${esc(p.obs)}</textarea>`)}</div><p class="hint bad" id="ed-err"></p><div class="acts"><button type="button" class="sbtn pri" data-a="save" data-id="${p.id}">Guardar corrección</button><button type="button" class="sbtn" data-a="cancel">Cancelar</button></div></div>`;
   if(p.t==='lluvia')return `<div class="card editing"><div class="meta"><span>Corrigiendo registro ${p.id}</span>${chip(p.u)}</div><div class="grid2" style="margin-top:10px">${fld('Fecha','ed-f',`<input id="ed-f" type="date" value="${p.f}">`)}${fld('Milímetros','ed-mm',num('ed-mm',p.mm))}</div><div style="margin-top:12px">${fld('Observaciones','ed-obs',`<textarea id="ed-obs">${esc(p.obs)}</textarea>`)}</div><p class="hint bad" id="ed-err"></p><div class="acts"><button type="button" class="sbtn pri" data-a="save" data-id="${p.id}">Guardar corrección</button><button type="button" class="sbtn" data-a="cancel">Cancelar</button></div></div>`;
   if(p.t==='taller'){const u=p.u;return `<div class="card editing"><div class="meta"><span>Corrigiendo parte ${PN(p)}</span>${chip(u)}</div><div class="grid2" style="margin-top:10px">`+
     fld('Fecha','ed-f',`<input id="ed-f" type="date" value="${p.f}">`)+fld('Máquina o instalación','ed-maq',assetSel('ed-maq',u,p.maq))+fld('Tipo','ed-st',sel('ed-st',['Service','Arreglo'],p.st))+fld('Horómetro','ed-hm',num('ed-hm',p.hm))+fld('Horas','ed-h',num('ed-h',p.h))+fld('Estado','ed-estado',sel('ed-estado',['Funcionando','Parado, falta terminar'],p.estado))+
@@ -657,6 +680,7 @@ function editor(p){
 function saveEdit(id){
   const p=S.partes.find(x=>x.id===id),u=p.u,er=$('ed-err');
   if(p.t==='visita'){if(!$('ed-q').value.trim()){$('ed-err').textContent='Poné quién vino.';return}Object.assign(p,{f:$('ed-f').value||p.f,hora:$('ed-hora').value,quien:$('ed-q').value.trim(),vt:$('ed-vt').value,mot:$('ed-m').value.trim(),obs:$('ed-obs').value.trim(),corr:today()});editId=null;save();rerender();toast('Visita corregida.');return}
+  if(p.t==='salida'){if(!$('ed-d').value.trim()){$('ed-err').textContent='Poné a dónde fue.';return}const q=$('ed-q').value.trim();Object.assign(p,{f:$('ed-f').value||p.f,dest:$('ed-d').value.trim(),hs:$('ed-hs').value,hr:$('ed-hr').value,mot:$('ed-m').value.trim(),que:q,busco:!!q||!!(p.desc&&p.desc.length),obs:$('ed-obs').value.trim(),corr:today()});editId=null;save();rerender();toast('Salida corregida.');return}
   if(p.t==='lluvia'){Object.assign(p,{f:$('ed-f').value||p.f,mm:parseFloat($('ed-mm').value)||0,obs:$('ed-obs').value.trim(),corr:today()});editId=null;save();rerender();toast('Registro corregido.');return}
   if(p.t==='taller'){const v=k=>$('ed-'+k).value;Object.assign(p,{f:v('f')||p.f,maq:v('maq'),st:v('st'),hm:parseFloat(v('hm'))||0,h:parseFloat(v('h'))||0,estado:v('estado'),desc:v('desc').trim(),rep:v('rep').trim(),obs:v('obs').trim(),corr:today()});
     editId=null;save();rerender();toast(`Parte ${id} corregido.`);return}
@@ -683,7 +707,7 @@ function delParte(id){
   const p=S.partes.find(x=>x.id===id),n=needOf(p);
   for(const k in n){prod(p.u,k).q+=n[k];S.movs.unshift({id:uid(),f:today(),u:p.u,p:k,q:n[k],d:'Anulación parte #'+id})}
   S.partes=S.partes.filter(x=>x!==p);delId=null;save();rerender();
-  toast(p.t==='visita'?'Visita borrada.'+(Object.keys(n).length?' Lo descargado se descontó del stock.':''):`Parte ${id} borrado.`+(Object.keys(n).length?' Lo usado volvió al stock.':''));
+  toast(p.t==='visita'?'Visita borrada.'+(Object.keys(n).length?' Lo descargado se descontó del stock.':''):p.t==='salida'?'Salida borrada.'+(Object.keys(n).length?' Lo que trajo se descontó del stock.':''):`Parte ${id} borrado.`+(Object.keys(n).length?' Lo usado volvió al stock.':''));
 }
 function stockTable(u,compact){
   return `<table><thead><tr><th>Producto</th><th class="n">Stock</th>${compact?'':'<th class="n">Mínimo</th>'}<th style="width:28%">Nivel</th></tr></thead><tbody>${S.stock[u].filter(p=>!p.off).map(p=>{
@@ -711,6 +735,16 @@ $('f').onsubmit=async ev=>{
     desc.forEach((x,i)=>{const pr=prod(e.u,x.id);pr.q+=x.q;S.movs.unshift({id:uid(),f:p.f,u:e.u,p:x.id,q:x.q,d:'Ingreso'+(rem?' · Remito '+rem:'')+' · '+quien+' (visita)',foto:i===0?foto:null})});
     S.partes.unshift(p);save();toast(desc.length?`Visita guardada. Se sumó al stock: ${desc.map(x=>fmt(x.q)+' '+prod(e.u,x.id).u+' de '+prod(e.u,x.id).p).join(', ')}.`:'Visita guardada.');$('f-obs').value='';rerender();return;
   }
+  if(tipo==='salida'){
+    const dest=$('s-d').value.trim();if(!dest){err.textContent='Poné a dónde fue.';return}
+    const busco=$('s-b').checked,que=busco?$('s-q').value.trim():'';if(busco&&!que){err.textContent='Contá qué buscó.';return}
+    const ast=busco&&$('s-st').checked,desc=ast?[...document.querySelectorAll('#v-pr .row')].map(r=>({id:r.querySelector('select').value,q:parseFloat(r.querySelector('input').value)||0})).filter(x=>x.id&&x.q>0):[];
+    if(ast&&!desc.length){err.textContent='Elegí qué productos trajo para el stock y cuánto.';return}
+    const foto=desc.length?await readFoto($('v-f')):null,rem=desc.length?$('v-r').value.trim():'';
+    const p={id:uid(),f:$('f-fecha').value||today(),e:e.id,u:e.u,t:'salida',dest,mot:$('s-m').value.trim(),hs:$('s-hs').value,hr:$('s-hr').value,busco,que,desc,rem,h:0,ex:[],obs:$('f-obs').value.trim()};
+    desc.forEach((x,i)=>{const pr=prod(e.u,x.id);pr.q+=x.q;S.movs.unshift({id:uid(),f:p.f,u:e.u,p:x.id,q:x.q,d:'Ingreso'+(rem?' · Remito '+rem:'')+' · salida a '+dest,foto:i===0?foto:null})});
+    S.partes.unshift(p);save();toast(desc.length?`Salida guardada. Se sumó al stock: ${desc.map(x=>fmt(x.q)+' '+prod(e.u,x.id).u+' de '+prod(e.u,x.id).p).join(', ')}.`:'Salida guardada.');$('f-obs').value='';rerender();return;
+  }
   if(tipo==='lluvia'){
     const mm=parseFloat($('f-mm').value);if(!(mm>=0)||$('f-mm').value===''){err.textContent='Poné los milímetros.';return}
     const p={id:uid(),f:$('f-fecha').value||today(),e:e.id,u:e.u,t:'lluvia',mm,h:0,ex:[],obs:$('f-obs').value.trim()};
@@ -727,7 +761,7 @@ $('f').onsubmit=async ev=>{
     if(readProds().length){err.textContent='Tenés una maquinada sin cargar. Tocá "Cargar maquinada" o borrá esos productos.';return}
     const h=parseFloat($('f-h').value)||0;if(!h){err.textContent='Faltan las horas trabajadas.';return}
     const gas=parseFloat($('f-gas').value)||0,g=prod(e.u,'gasoil');
-    if(gas>g.q){err.textContent=`No alcanza el gasoil: quedan ${fmt(g.q)} L.`;return}
+    if(gas>g.q&&falta(err,`No alcanza el gasoil: quedan ${fmt(g.q)} L.`))return;
     if(gas){g.q-=gas;S.movs.unshift({id:uid(),f:op.f,u:e.u,p:'gasoil',q:-gas,d:'Parte #'+op.id})}
     if(!$('f-cura').value){err.textContent='Elegí qué cura es.';return}
     op.cura=$('f-cura').value;op.apl=parseInt($('f-apl').value)||0;op.h=h;op.gas=gas;op.maq=$('f-maq').value;op.imp=$('f-imp').value;op.obs=$('f-obs').value.trim();op.open=false;
@@ -748,7 +782,7 @@ $('f').onsubmit=async ev=>{
     if(lab==='Cosecha'&&$('f-doc').value.trim())p.doc=$('f-doc').value.trim();
     for(const r of document.querySelectorAll('#prods .row')){const id=r.querySelector('select').value,q=parseFloat(r.querySelector('input').value)||0;if(id&&q)p.prod.push({id,q})}
     const need={};p.prod.forEach(x=>need[x.id]=(need[x.id]||0)+x.q);if(p.gas)need.gasoil=(need.gasoil||0)+p.gas;
-    for(const id in need){const pr=prod(u,id);if(need[id]>pr.q){err.textContent=`No alcanza el stock de ${pr.p}: quedan ${fmt(pr.q)} ${pr.u}.`;return}}
+    for(const id in need){const pr=prod(u,id);if(need[id]>pr.q&&falta(err,`No alcanza el stock de ${pr.p}: quedan ${fmt(pr.q)} ${pr.u}.`)){return}}
     for(const id in need){prod(u,id).q-=need[id];S.movs.unshift({id:uid(),f:p.f,u,p:id,q:-need[id],d:'Parte #'+p.id})}
   }else{p.tarea=$('f-tarea').value;if(p.tarea==='Cosecha'&&$('f-doc').value.trim())p.doc=$('f-doc').value.trim()}
   S.partes.unshift(p);save();
@@ -783,9 +817,9 @@ function renderPartes(){
   const sum=(f)=>ps.reduce((a,p)=>a+f(p),0);
   const hT=sum(p=>p.t==='tractor'?p.h:0),gas=sum(p=>p.gas||0),jex=sum(p=>(p.ex||[]).reduce((a,x)=>a+x.c*x.h,0))/8;
   const rain=ps.filter(p=>p.t==='lluvia').reduce((a,p)=>a+p.mm,0),oneU=!all||pfu!=='all';
-  $('pk').innerHTML=[[ps.filter(p=>p.t!=='lluvia'&&p.t!=='visita').length,'partes'],[fmt(hT)+' h','de tractor'],[fmt(gas)+' L','de gasoil'],[fmt(jex),'jornales extra (8 h)'],...(oneU?[[fmt(rain)+' mm','de lluvia']]:[])].map(([b,s])=>`<div class="kpi"><b>${b}</b><span>${s}</span></div>`).join('');
+  $('pk').innerHTML=[[ps.filter(p=>p.t!=='lluvia'&&p.t!=='visita'&&p.t!=='salida').length,'partes'],[fmt(hT)+' h','de tractor'],[fmt(gas)+' L','de gasoil'],[fmt(jex),'jornales extra (8 h)'],...(oneU?[[fmt(rain)+' mm','de lluvia']]:[])].map(([b,s])=>`<div class="kpi"><b>${b}</b><span>${s}</span></div>`).join('');
   const qu=p=>{const L=p.lote?' ('+splitL(p.lote).map(x=>x.split(' · ')[0].replace('Lote ','L')).join(', ')+')':'';
-    return p.t==='lluvia'?`lluvia ${fmt(p.mm)} mm`:p.t==='visita'?`visita de ${esc(p.quien)}`:p.t==='taller'?`${esc(p.st)} ${esc(p.maq)}`:
+    return p.t==='lluvia'?`lluvia ${fmt(p.mm)} mm`:p.t==='visita'?`visita de ${esc(p.quien)}`:p.t==='salida'?`salida a ${esc(p.dest)}`:p.t==='taller'?`${esc(p.st)} ${esc(p.maq)}`:
       p.t==='manual'?esc(p.tarea)+L:(p.mq?'Cura'+(p.cura?' de '+esc(p.cura):''):esc(p.sub||p.lab))+L+(p.h&&!p.open?` · ${fmt(p.h)} h`:'')};
   const days=[];ps.forEach(p=>{let d=days[days.length-1];if(!d||d.f!==p.f){d={f:p.f,ps:[]};days.push(d)}d.ps.push(p)});
   const dname=f=>{const t=new Date(dU(f)).toLocaleDateString('es-AR',{weekday:'long',day:'numeric',month:'long',timeZone:'UTC'});const a=ago(f);return (a===0?'Hoy · ':a===1?'Ayer · ':'')+t.charAt(0).toUpperCase()+t.slice(1)};
@@ -954,7 +988,7 @@ let pwEdit=null;
 const nowS=()=>{const d=new Date(),p=n=>String(n).padStart(2,'0');return `${today()} ${p(d.getHours())}:${p(d.getMinutes())}`};
 const lastTxt=l=>{if(!l)return '<span style="color:var(--mut)">Nunca</span>';const a=ago(l.slice(0,10)),t=`${fdate(l.slice(0,10))} ${l.slice(11)}`;
   return `<span style="white-space:nowrap${a>=2?';color:var(--bad);font-weight:700':''}">${t}</span><br><small style="color:var(--mut)">${a===0?'hoy':a===1?'ayer':`hace ${a} días`}</small>`};
-const ESTA_LISTA=['alomafms@gmail.com','campobajo@gmail.com'],COPIA='faisarsan@gmail.com';
+const ESTA_LISTA=['alomafms@gmail.com','campobajo@gmail.com','tsteverlynck@gmail.com'],COPIA='faisarsan@gmail.com';
 let iwk=null;
 function renderInforme(){
   const ws=[...new Set([wk(today()),...S.partes.map(p=>wk(p.f))])].sort().reverse();
@@ -983,9 +1017,10 @@ function renderInforme(){
       return `${esc(emp(id).n)}: gastos de la semana ${money(sum(mw,'Gasto'))}, ingresos ${money(sum(mw,'Ingreso'))}. Saldo actual ${money(sum(m,'Ingreso')-sum(m,'Gasto'))}`});
     const trh=TRAC[u].map(t=>{const x=tracStats(u,t),h=tr.filter(p=>p.maq===t&&!p.open).reduce((a,p)=>a+(+p.h||0),0);return h||x.since?`${esc(t)}: ${fmt(h)} h en la semana${x.sv?` · ${fmt(x.since)} h desde el service del ${fdate(x.sv.f)}`:''}${x.est!==null?` · horómetro estimado ${fmt(x.est)} h`:''}`:''}).filter(Boolean);
     const vis=ps.filter(p=>p.t==='visita').map(p=>`${fdate(p.f)}${p.hora?' '+p.hora:''} · ${esc(p.quien)} (${esc(p.vt)})${p.mot?': '+esc(p.mot):''}${p.desc&&p.desc.length?' · descargó '+p.desc.map(x=>{const pr=prod(u,x.id);return `${esc(pr?pr.p:x.id)} ${fmt(x.q)} ${pr?pr.u:''}`}).join(', '):''}`);
-    const rr=ps.filter(p=>p.t==='lluvia'),np=ps.length-rr.length-vis.length,rmm=rr.reduce((a,p)=>a+p.mm,0);
+    const sal=ps.filter(p=>p.t==='salida').map(p=>`${fdate(p.f)}${p.hs?' '+p.hs:''} · ${esc(emp(p.e)?emp(p.e).n:'')} a ${esc(p.dest)}${p.mot?': '+esc(p.mot):''}${p.busco?' · buscó '+esc(p.que):''}`);
+    const rr=ps.filter(p=>p.t==='lluvia'),np=ps.length-rr.length-vis.length-sal.length,rmm=rr.reduce((a,p)=>a+p.mm,0);
     return `<h3>${esc(U[u].n)}</h3><p style="margin:0 0 6px">${np} parte${np===1?'':'s'} · ${fmt(hT)} h de tractor · ${fmt(gas)} L de gasoil · ${fmt(jex)} jornales extra · ${fmt(rmm)} mm de lluvia${rr.length?` (${rr.map(p=>`${fdate(p.f)}: ${fmt(p.mm)} mm`).join(', ')})`:''}</p>`+
-      (ps.length?sec('Curas',curas)+sec('Herbicida',herb)+sec('Mantenimiento',mant)+sec('Cosecha',cos)+sec('Otras labores con tractor',otro)+sec('Trabajos manuales',manL)+sec('Personal extra',ex)+sec('Horas de tractores',trh)+sec('Services y arreglos',tal)+sec('Visitas',vis)+sec('Productos usados',prods):'<p class="hint">No se cargaron partes esta semana.</p>')+
+      (ps.length?sec('Curas',curas)+sec('Herbicida',herb)+sec('Mantenimiento',mant)+sec('Cosecha',cos)+sec('Otras labores con tractor',otro)+sec('Trabajos manuales',manL)+sec('Personal extra',ex)+sec('Horas de tractores',trh)+sec('Services y arreglos',tal)+sec('Visitas',vis)+sec('Salidas',sal)+sec('Productos usados',prods):'<p class="hint">No se cargaron partes esta semana.</p>')+
       sec('Stock bajo mínimo',low)+sec('Caja',cj);
   }).join('');
   const end=new Date(dU(iwk)+6*864e5).toISOString().slice(0,10);
@@ -1003,12 +1038,15 @@ function renderProds(){
   const fs=(id,cur)=>`<select id="${id}">${FAM.map(x=>`<option value="${x}"${x===cur?' selected':''}>${x==='Cura'?'Otro de cura':x}</option>`).join('')}</select>`;
   const us=(id,cur)=>`<select id="${id}">${['L','kg','u'].map(x=>`<option${x===cur?' selected':''}>${x}</option>`).join('')}</select>`;
   $('gpt').innerHTML=`<thead><tr><th>Producto</th><th>Familia</th><th>Unidad</th><th class="n">Mínimo</th><th class="n">Stock</th><th></th></tr></thead><tbody>${a.map(p=>gpEdit===p.id?
-    `<tr><td><input id="gpe-n" value="${esc(p.p)}"></td><td>${fs('gpe-c',catOf(p))}</td><td>${us('gpe-u',p.u)}</td><td><input id="gpe-m" type="number" min="0" step="any" value="${p.min}" style="max-width:100px"></td><td class="n">${fmt(p.q)} ${p.u}</td><td><span class="acts" style="margin:0"><button type="button" class="sbtn pri" data-gp="ok" data-id="${esc(p.id)}">Guardar</button><button type="button" class="sbtn" data-gp="x">Cancelar</button></span></td></tr>`:
+    `<tr><td><input id="gpe-n" value="${esc(p.p)}"></td><td>${fs('gpe-c',catOf(p))}</td><td>${us('gpe-u',p.u)}</td><td><input id="gpe-m" type="number" min="0" step="any" value="${p.min}" style="max-width:100px"></td><td class="n"><input id="gpe-q" type="number" min="0" step="any" inputmode="decimal" value="${p.q}" style="max-width:100px" aria-label="Stock actual"></td><td><span class="acts" style="margin:0"><button type="button" class="sbtn pri" data-gp="ok" data-id="${esc(p.id)}">Guardar</button><button type="button" class="sbtn" data-gp="x">Cancelar</button></span></td></tr>`:
     `<tr><td>${esc(p.p)}</td><td>${esc(catOf(p)==='Cura'?'Otro de cura':catOf(p))}</td><td>${p.u}</td><td class="n">${fmt(p.min)}</td><td class="n">${fmt(p.q)} ${p.u}</td><td><span class="acts" style="margin:0"><button type="button" class="sbtn" data-gp="e" data-id="${esc(p.id)}">Editar</button><button type="button" class="sbtn danger" data-gp="del" data-id="${esc(p.id)}">Quitar</button></span></td></tr>`).join('')}</tbody>`;
 }
 $('gpt').onclick=ev=>{const b=ev.target.closest('[data-gp]');if(!b)return;const k=b.dataset.gp,p=S.stock[gfu].find(x=>x.id===b.dataset.id);
   if(k==='e')gpEdit=p.id;else if(k==='x')gpEdit=null;
-  else if(k==='ok'){const n=$('gpe-n').value.trim();if(!n){toast('Falta el nombre.');return}Object.assign(p,{p:n,cat:$('gpe-c').value,u:$('gpe-u').value,min:parseFloat($('gpe-m').value)||0});gpEdit=null;save();toast(`${n} actualizado.`)}
+  else if(k==='ok'){const n=$('gpe-n').value.trim();if(!n){toast('Falta el nombre.');return}const qv=$('gpe-q').value;if(qv===''||+qv<0){toast('Poné el stock actual (0 o más).');return}
+    Object.assign(p,{p:n,cat:$('gpe-c').value,u:$('gpe-u').value,min:parseFloat($('gpe-m').value)||0});
+    const dif=Math.round((parseFloat(qv)-p.q)*1000)/1000;if(dif){p.q=parseFloat(qv);S.movs.unshift({id:uid(),f:today(),u:gfu,p:p.id,q:dif,d:'Ajuste por conteo · corregido en Configuración'})}
+    gpEdit=null;save();toast(`${n} actualizado`+(dif?`: stock ${fmt(p.q)} ${p.u} (${dif>0?'+':'−'}${fmt(Math.abs(dif))}).`:'.'))}
   else if(k==='del'){if(b.dataset.ok){p.off=true;save();toast(`Se quitó ${p.p}.`)}else{b.dataset.ok='1';b.textContent='¿Seguro?';return}}
   renderProds();renderForm();renderStock()};
 $('gp-add').onclick=()=>{const n=$('gp-n').value.trim();if(!n){$('gp-n').focus();return}
